@@ -53,8 +53,14 @@ ruin pixel art.
 
 ## Install
 
-You need **Windows** and **Photoshop CC 2019 or newer**. You do not need
-administrator rights, and nothing is installed outside your own user folder.
+You need **Photoshop CC 2019 or newer**, on **Windows or macOS**. You do not
+need administrator rights, and nothing is installed outside your own user
+folder.
+
+> [!NOTE]
+> The Windows installer is well used. The macOS one is **new and untested** -
+> written from Adobe's documented behaviour, but never yet run against a Mac.
+> If you try it, please open an issue saying whether it worked.
 
 ### 1. Download the files
 
@@ -75,36 +81,48 @@ while it's running, and the install will fail halfway if it's open.
 
 ### 3. Run the installer
 
-Open the folder you just unzipped. Click the address bar at the top of the
-window (where the folder path is shown), type `powershell`, and press **Enter**.
-A blue or black text window opens, already pointed at the right folder.
-
-Copy this line into it and press **Enter**:
+**On Windows** — open the folder you just unzipped. Click the address bar at the
+top of the window (where the folder path is shown), type `powershell`, and press
+**Enter**. A blue or black text window opens, already pointed at the right
+folder. Copy this line into it and press **Enter**:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ".\install.ps1"
 ```
 
-You should see two green lines and a message telling you to restart Photoshop.
-That's it - it takes about a second.
+**On macOS** — open **Terminal** (press Cmd+Space, type `Terminal`, press
+Return). Type `cd ` — with a space after it — then drag the unzipped folder from
+Finder onto the Terminal window, which fills in the path for you, and press
+Return. Then run:
+
+```bash
+bash install.sh
+```
+
+Either way you should see a couple of green lines and a message telling you to
+restart Photoshop. It takes about a second.
 
 <details>
 <summary>What that command actually does, if you'd rather know before running it</summary>
 
-`-ExecutionPolicy Bypass` tells Windows to run this one script even though it
-isn't signed by a company with a certificate. It applies to that single command
-and changes nothing permanently on your machine.
+On Windows, `-ExecutionPolicy Bypass` tells Windows to run this one script even
+though it isn't signed by a company with a certificate. It applies to that
+single command and changes nothing permanently on your machine.
 
-The script itself does two things:
+Either script does two things:
 
-1. Copies the panel into
-   `%APPDATA%\Adobe\CEP\extensions\com.whiletrue.pixelswitch`.
-2. Sets a value called `PlayerDebugMode` in your user registry, which is
-   Photoshop's switch for "allow panels that aren't signed by Adobe". Without
-   it, Photoshop refuses to load Pixel Switch.
+1. Copies the panel into your user extensions folder —
+   `%APPDATA%\Adobe\CEP\extensions\com.whiletrue.pixelswitch` on Windows,
+   `~/Library/Application Support/Adobe/CEP/extensions/com.whiletrue.pixelswitch`
+   on macOS.
+2. Sets a value called `PlayerDebugMode`, which is Photoshop's switch for "allow
+   panels that aren't signed by Adobe". Without it, Photoshop refuses to load
+   Pixel Switch. On Windows that's a registry value under `HKCU`; on macOS it's
+   a preference in the `com.adobe.CSXS.*` domains.
 
-Both live inside your own user profile. You can read the whole script - it's
-[install.ps1](install.ps1), and it's commented throughout.
+Both live inside your own user account, and neither needs an administrator
+password. You can read the whole thing - [install.ps1](install.ps1) and
+[install.sh](install.sh) are commented throughout.
 </details>
 
 ### 4. Open the panel
@@ -222,11 +240,17 @@ Switch tries to do this for you automatically.
 
 ## Uninstall
 
-Close Photoshop, open PowerShell in the project folder the same way as before,
+Close Photoshop, open a terminal in the project folder the same way as before,
 and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ".\install.ps1" -Uninstall
+```
+
+On macOS:
+
+```bash
+bash install.sh --uninstall
 ```
 
 That removes the panel. Your saved settings are left behind in
@@ -240,8 +264,10 @@ you want everything gone.
 - **Tested on Photoshop CC 2019 (20.0.2).** Newer versions are accepted and
   should work, but nobody has confirmed them. If you try one, an issue saying
   whether it worked is welcome.
-- **Windows only.** The panel itself is portable, but the installer is a
-  Windows script.
+- **macOS is untested.** There's an installer ([install.sh](install.sh)) and the
+  panel itself is portable HTML and ExtendScript with nothing Windows-specific
+  in it, but no part of this has been run on a Mac. Treat it as "should work"
+  rather than "does work", and please report back either way.
 - **The panel isn't signed by Adobe**, which is why the installer has to turn on
   Photoshop's "allow unsigned panels" setting. That setting is per-user and
   reversible, but it does mean Photoshop will also load any *other* unsigned
@@ -352,7 +378,8 @@ src/cep/settings.html   settings window
 src/cep/settings.js     settings form, built from what the host reports
 src/cep/CSXS/           manifest declaring both windows
 src/cep/icons/          panel tab icons
-install.ps1             installer / uninstaller
+install.ps1             installer / uninstaller (Windows)
+install.sh              installer / uninstaller (macOS, untested)
 test/verify.jsx         regression test, run against a live Photoshop
 ```
 

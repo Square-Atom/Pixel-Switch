@@ -5,3 +5,7 @@
 
 # The CEP manifest must stay plain ASCII with no BOM - see CLAUDE.md.
 *.xml text eol=lf
+
+# Shell scripts must keep LF. A CRLF shebang makes macOS report
+# "bad interpreter: /bin/bash^M" and the installer will not run at all.
+*.sh text eol=lf

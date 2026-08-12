@@ -37,6 +37,11 @@ powershell -ExecutionPolicy Bypass -File "<project>\install.ps1"
 powershell -ExecutionPolicy Bypass -File "<project>\install.ps1" -Uninstall
 ```
 
+`install.sh` is the macOS equivalent (`--uninstall`, `--force`). **It has never
+been run on a Mac** — written from documented CEP behaviour, verified only for
+shell syntax, argument handling, and that it fails before copying anything when
+`PlayerDebugMode` cannot be written. Do not describe it as working.
+
 Regression test — 57 checks against live Photoshop, paths resolve relative to
 the script so it survives a folder rename:
 
@@ -63,7 +68,8 @@ src/cep/settings.html  settings window (Modeless, 620x470)
 src/cep/settings.js    form built from the schema the host reports
 src/cep/CSXS/          manifest declaring both windows
 src/cep/icons/         23x23 pixel "P", #B4B4B4 / #FFFFFF hover
-install.ps1            installer / uninstaller
+install.ps1            installer / uninstaller (Windows)
+install.sh             installer / uninstaller (macOS, UNTESTED)
 test/verify.jsx        regression test
 ```
 
@@ -163,6 +169,11 @@ on CC 2019 across eight probes — don't re-derive this.
 - **Unsigned panels need `PlayerDebugMode`** = REG_SZ `1` under
   `HKCU\Software\Adobe\CSXS.9` (9 = CEP 9 = CC 2019). Without it Photoshop shows
   *"could not be loaded because it was not properly signed"*.
+  The macOS equivalent is `defaults write com.adobe.CSXS.9 PlayerDebugMode -string 1`
+  followed by `killall cfprefsd` — without the flush the preference cache can
+  still report the old value at Photoshop's next launch. It must be a *string*;
+  an integer is not what CEP looks for. Extensions live in
+  `~/Library/Application Support/Adobe/CEP/extensions`.
 - **That same dialog also appears for manifest problems**, so don't trust it to
   mean "signing". Check `%TEMP%\CEP9-PHXS.log` and
   `%TEMP%\CEPHtmlEngine9-PHXS-*-<extension-id>.log` for the real reason.
