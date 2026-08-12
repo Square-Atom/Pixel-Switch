@@ -404,6 +404,18 @@ your settings to defaults and leaves Photoshop in Pixel Art mode.
 
 ---
 
+## Credits
+
+Created by **Hau Tran** at **Pixelmancer Studio**.
+
+Feedback and bug reports are welcome — open an
+[issue](https://github.com/Square-Atom/Pixel-Switch/issues) or email
+[contact@pixelmancer.studio](mailto:contact@pixelmancer.studio). If you've run
+it on a Mac, or on anything newer than CC 2019, that's especially useful to
+hear.
+
+---
+
 ## License
 
 MIT - see [LICENSE](LICENSE).
