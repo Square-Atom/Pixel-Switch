@@ -12,6 +12,10 @@
     var status = document.getElementById('status');
     var tabPixel = document.getElementById('tabPixel');
     var tabPaint = document.getElementById('tabPaint');
+    var ftEnabled = document.getElementById('ftEnabled');
+    var ftMethod = document.getElementById('ftMethod');
+    var ftLabel = document.getElementById('ftLabel');
+    var ftRow = document.getElementById('ftRow');
 
     var state = null;      // full payload from the host
     var mode = 'paint';    // the mode being edited
@@ -26,6 +30,11 @@
     function say(msg, cls) {
         status.textContent = msg || '';
         status.className = cls || '';
+    }
+
+    function markDirty() {
+        dirty = true;
+        say('Unsaved changes', 'warn');
     }
 
     /* ---- form ---------------------------------------------------------- */
@@ -72,8 +81,7 @@
                 input.value = v;
             }
             state.config.modes[mode][tool][attr] = v;
-            dirty = true;
-            say('Unsaved changes', 'warn');
+            markDirty();
         });
 
         td.appendChild(input);
@@ -100,8 +108,31 @@
             rows.appendChild(tr);
         });
 
+        buildFreeTransform();
+
         tabPixel.classList.toggle('on', mode === 'pixel');
         tabPaint.classList.toggle('on', mode === 'paint');
+    }
+
+    /* Free Transform interpolation is not a tool option, so it is not part of
+     * the generated table - it gets its own row, and follows the same mode tab. */
+    function buildFreeTransform() {
+        var ft = state.config.freeTransform || {};
+
+        if (!ftMethod.options.length) {
+            (state.interpMethods || []).forEach(function (m) {
+                var o = document.createElement('option');
+                o.value = m[0];
+                o.textContent = m[1];
+                ftMethod.appendChild(o);
+            });
+        }
+
+        ftEnabled.checked = !!ft.enabled;
+        ftMethod.value = ft[mode] || '';
+        ftLabel.textContent = (mode === 'pixel') ? 'Pixel Art' : 'Digital Painting';
+        ftMethod.disabled = !ft.enabled;
+        ftRow.classList.toggle('off', !ft.enabled);
     }
 
     /* ---- load / save --------------------------------------------------- */
@@ -139,6 +170,18 @@
             if (res !== 'ok') { say(String(res), 'warn'); return; }
             load().then(function () { say('Reset to defaults', 'good'); });
         });
+    });
+
+    ftEnabled.addEventListener('change', function () {
+        state.config.freeTransform.enabled = ftEnabled.checked;
+        ftMethod.disabled = !ftEnabled.checked;
+        ftRow.classList.toggle('off', !ftEnabled.checked);
+        markDirty();
+    });
+
+    ftMethod.addEventListener('change', function () {
+        state.config.freeTransform[mode] = ftMethod.value;
+        markDirty();
     });
 
     tabPixel.addEventListener('click', function () { mode = 'pixel'; build(); });

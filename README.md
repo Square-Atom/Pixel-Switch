@@ -24,8 +24,14 @@ Pixel Switch does all seven at once.
 | Magic Wand | Tolerance 0, Anti-alias off | Tolerance 10, Anti-alias on |
 | Paint Bucket | Tolerance 0, Anti-alias off | Tolerance 10, Anti-alias on |
 | Eraser | Mode: Pencil | Mode: Brush |
+| Free Transform | Nearest Neighbor | Bicubic Automatic |
 
 All of these numbers are yours to change - see [Settings](#settings).
+
+**Free Transform** is the interpolation Photoshop uses when you scale or rotate
+with Ctrl+T. Nearest Neighbor keeps pixels as hard squares when you resize;
+Bicubic Automatic smooths them. It works a little differently from the rest -
+see [Free Transform](#free-transform) below.
 
 ### What it does *not* change
 
@@ -148,6 +154,34 @@ Magic Wand more forgiving, change the number and click **Save**. Your new values
 are applied straight away. **Reset defaults** puts everything back to the table
 at the top of this page.
 
+Below the table is the Free Transform section, covered next.
+
+---
+
+## Free Transform
+
+Photoshop's Free Transform (Ctrl+T) has its own interpolation setting, and it's
+the one that decides whether scaling a sprite keeps hard pixel edges or blurs
+them. Pixel Switch flips it along with everything else: **Nearest Neighbor** for
+Pixel Art, **Bicubic Automatic** for Digital Painting.
+
+It's a checkbox in the settings window, **on by default**. It gets its own
+section because it behaves differently from the tool options:
+
+- **A small window flashes open and shut** each time you switch, for about a
+  fifth of a second. That's unavoidable. Photoshop offers no way to write this
+  setting directly - the only way to change it is to actually *perform* a
+  transform, so Pixel Switch runs a do-nothing transform on a throwaway
+  document and lets the setting stick. **Your own work is never touched** and
+  nothing lands in your undo history.
+- **Turn the checkbox off** if you'd rather not have the flash, or if you set
+  your transform interpolation once and leave it alone.
+
+Worth knowing: this is *not* the same as Edit → Preferences → General → Image
+Interpolation. Those are two independent settings in Photoshop and can hold
+different values at the same time. Pixel Switch changes only the Free Transform
+one and leaves your General preference alone.
+
 ---
 
 ## If something goes wrong
@@ -204,6 +238,9 @@ you want everything gone.
   always hard-edged, which is why that cell is blank.
 - There's no keyboard shortcut. Photoshop doesn't allow panels to claim one; you
   can add your own through Edit → Keyboard Shortcuts if you want.
+- The Free Transform interpolation can't be read back by a script, only set. So
+  the panel can't detect if you change it by hand, and the regression test can't
+  verify it - it's the one part of Pixel Switch with no automated coverage.
 
 ---
 
@@ -260,6 +297,35 @@ from a script - the stored value is correct but the visible field keeps the old
 number. The code works around this by reselecting the active tool after applying
 a mode.
 
+### Free Transform interpolation is a separate problem
+
+None of the above applies to it, and the obvious target is a trap.
+
+`app.preferences.interpolation` is **not** it. That's Edit > Preferences >
+General > Image Interpolation, and it's independent of the Free Transform
+dropdown - a dump read `interpolationMethod = bicubicAutomatic` at the same
+moment the options bar read *Nearest Neighbor*. It's a convincing dead end
+because it round-trips every value perfectly.
+
+The real setting isn't exposed at all. The application descriptor recursed four
+levels deep holds exactly two interpolation keys and both are the General
+preference; `moveTool` has only auto-select and bounding-box options. It can't
+be read during a transform either - `runMenuItem(charIDToTypeID('FrTr'))` blocks
+until the transform ends, and COM calls made meanwhile fail with
+`RPC_E_SERVERCALL_RETRYLATER`.
+
+The only way in is to *run* a transform carrying an explicit `Intr` key; the
+dropdown then keeps that value for later interactive transforms. Note the enum
+value is a stringID even though the key is a charID:
+
+```javascript
+d.putEnumerated(c2t('Intr'), c2t('Intp'), s2t('nearestNeighbor'));
+```
+
+And the sharp edge: **an unknown method name is accepted silently**.
+`notARealMethod` returned without error, unlike a bad tool charID. Nothing in
+code can validate these names, which is why `merge()` whitelists them.
+
 </details>
 
 ### Layout
@@ -285,7 +351,7 @@ reports. The installer copies `ps-core.jsx` into the panel, so the mode table is
 only ever defined in one place.
 
 `test/verify.jsx` drives Photoshop through both modes and checks every value
-reads back correctly - 42 assertions. Run it after changing `ps-core.jsx`:
+reads back correctly - 57 assertions. Run it after changing `ps-core.jsx`:
 
 ```powershell
 $ps = New-Object -ComObject Photoshop.Application

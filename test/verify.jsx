@@ -105,6 +105,52 @@ PXS.setMode('pixel');
 check('pixel wand still 0', i('magicWandTool','WndT'), 0);
 log.push('');
 
+// ---- free transform interpolation ----
+//
+// The one thing that CANNOT be asserted here is whether the options bar
+// dropdown actually changed. Photoshop exposes no way to read it, and it
+// accepts an unknown method name without error, so a wrong name would pass
+// every check below in silence. Confirm that part by eye after touching it.
+log.push('=== FREE TRANSFORM INTERPOLATION ===');
+PXS.resetConfig();
+
+var d0 = PXS.defaults();
+check('default: enabled',        d0.freeTransform.enabled, true);
+check('default: pixel method',   d0.freeTransform.pixel, 'nearestNeighbor');
+check('default: paint method',   d0.freeTransform.paint, 'bicubicAutomatic');
+
+var payload = PXS.decode(pxsGetConfig());
+check('reports method list',     payload.interpMethods.length, 6);
+check('list is [id, label]',     payload.interpMethods[0][0], 'nearestNeighbor');
+
+// A bogus method must be dropped rather than stored. Photoshop takes one
+// without complaint, so this is the only line of defence against a typo.
+check('bogus method accepted as json',
+      pxsSetConfig('{"freeTransform":{"pixel":"notARealMethod"}}'), 'ok');
+check('bogus fell back to default', PXS.getConfig().freeTransform.pixel, 'nearestNeighbor');
+check('bogus refused by applier',   PXS.applyInterpolation('notARealMethod'), false);
+
+check('valid method accepted',
+      pxsSetConfig('{"freeTransform":{"pixel":"bicubic"}}'), 'ok');
+check('valid method stored',        PXS.getConfig().freeTransform.pixel, 'bicubic');
+
+check('can be turned off',
+      pxsSetConfig('{"freeTransform":{"enabled":false}}'), 'ok');
+check('off is stored',              PXS.getConfig().freeTransform.enabled, false);
+
+// The scratch document must never survive a switch.
+PXS.resetConfig();                     // back to enabled
+var docsBefore = app.documents.length;
+PXS.setMode('pixel');
+check('no scratch doc left open',   app.documents.length, docsBefore);
+PXS.setMode('paint');
+check('still no stray documents',   app.documents.length, docsBefore);
+
+pxsSetConfig('{"freeTransform":{"enabled":false}}');
+PXS.setMode('pixel');
+check('disabled touches no docs',   app.documents.length, docsBefore);
+log.push('');
+
 // ---- robustness ----
 log.push('=== ROBUSTNESS ===');
 check('bad JSON rejected',     pxsSetConfig('alert("x")').substr(0,5), 'ERROR');

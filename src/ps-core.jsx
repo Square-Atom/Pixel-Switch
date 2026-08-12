@@ -15,7 +15,7 @@ var PXS = (function () {
     var s2t = stringIDToTypeID;
     var c2t = charIDToTypeID;
 
-    var CONFIG_VERSION = 1;
+    var CONFIG_VERSION = 2;
 
     /* Friendly attribute name -> the charID that actually addresses it, plus how
      * it must be written. 'u' = unit double in pixels, 'b' = boolean, 'i' = int.
@@ -50,9 +50,55 @@ var PXS = (function () {
     var TOOL_ORDER = ['marqueeRectTool', 'marqueeEllipTool', 'lassoTool',
                       'polySelTool', 'eraserTool', 'magicWandTool', 'bucketTool'];
 
+    /* Free Transform interpolation - deliberately NOT in SCHEMA.
+     *
+     * It is not a tool option: there is no tool class to target, and the Move
+     * tool (active during a transform) exposes only auto-select and bounding
+     * box. It is also NOT Edit > Preferences > General > Image Interpolation -
+     * verified on CC 2019 with the preference reading bicubicAutomatic while
+     * the options bar dropdown read Nearest Neighbor at the same moment.
+     *
+     * Nothing exposes it for reading. The whole application descriptor recursed
+     * four levels deep contains exactly two interpolation keys and both are the
+     * General preference. It also cannot be read during a transform, because
+     * Photoshop refuses scripting while one is live.
+     *
+     * The only way in is to RUN a transform carrying an explicit 'Intr' key -
+     * the dropdown then keeps that value for later interactive transforms.
+     * See applyInterpolation().
+     *
+     * WARNING: an unknown method name is accepted SILENTLY. executeAction does
+     * not throw the way a bad tool charID does - 'notARealMethod' returned
+     * cleanly. Nothing in this file or in verify.jsx can check these names; the
+     * two in use were confirmed by reading the options bar by hand.
+     */
+    var INTERP_METHODS = [
+        ['nearestNeighbor',  'Nearest Neighbor'],
+        ['bilinear',         'Bilinear'],
+        ['bicubic',          'Bicubic'],
+        ['bicubicSmoother',  'Bicubic Smoother'],
+        ['bicubicSharper',   'Bicubic Sharper'],
+        ['bicubicAutomatic', 'Bicubic Automatic']
+    ];
+
+    function isInterpMethod(name) {
+        for (var i = 0; i < INTERP_METHODS.length; i++) {
+            if (INTERP_METHODS[i][0] === name) { return true; }
+        }
+        return false;
+    }
+
     function defaults() {
         return {
             version: CONFIG_VERSION,
+            /* Off-by-tool setting, so it sits beside modes rather than inside
+             * one - keeping cfg.modes purely tool data for merge() and for the
+             * generated settings form. */
+            freeTransform: {
+                enabled: true,
+                pixel: 'nearestNeighbor',
+                paint: 'bicubicAutomatic'
+            },
             modes: {
                 pixel: {
                     marqueeRectTool:  { feather: 0 },
@@ -155,6 +201,18 @@ var PXS = (function () {
         var base = defaults();
         if (!cfg || typeof cfg !== 'object') { return base; }
 
+        var ft = cfg.freeTransform;
+        if (ft && typeof ft === 'object') {
+            if (ft.enabled !== undefined && ft.enabled !== null) {
+                base.freeTransform.enabled = (ft.enabled === true || ft.enabled === 'true');
+            }
+            // An unrecognised method is dropped rather than written: Photoshop
+            // accepts a bogus one without complaint, so a typo would silently
+            // leave the dropdown wrong with nothing to show for it.
+            if (isInterpMethod(ft.pixel)) { base.freeTransform.pixel = ft.pixel; }
+            if (isInterpMethod(ft.paint)) { base.freeTransform.paint = ft.paint; }
+        }
+
         if (!cfg.modes) { return base; }
 
         var modeName, tool, attr;
@@ -231,6 +289,76 @@ var PXS = (function () {
         executeAction(s2t('set'), cmd, DialogModes.NO);
     }
 
+    /** Set the Free Transform options bar interpolation.
+     *
+     * There is no property to write (see INTERP_METHODS above), so this runs a
+     * real transform and lets the dropdown keep the value. The transform is a
+     * no-op - 100%, no offset - on a scratch 8x8 document created and closed
+     * here, so the user's documents and history are never touched. Doing it on
+     * their active layer instead would push a "Free Transform" entry onto their
+     * undo stack and mark the file dirty.
+     *
+     * Costs ~200 ms and briefly flashes a document window, which is why the
+     * feature is a setting rather than unconditional.
+     *
+     * Returns true/false and never throws: a mode switch must still succeed if
+     * this cannot run (no permission to create a document, Photoshop busy, an
+     * open modal dialog).
+     */
+    function applyInterpolation(method) {
+        if (!isInterpMethod(method)) { return false; }
+
+        var doc = null, ok = false, prevDoc = null;
+        var prevDialogs = app.displayDialogs;
+        var prevUnits = app.preferences.rulerUnits;
+
+        try { prevDoc = app.documents.length ? app.activeDocument : null; } catch (e) {}
+
+        try {
+            app.displayDialogs = DialogModes.NO;
+            app.preferences.rulerUnits = Units.PIXELS;
+
+            doc = app.documents.add(8, 8, 72, 'pxs-interpolation',
+                                    NewDocumentMode.RGB, DocumentFill.WHITE);
+
+            // A transform needs pixels to act on, so the layer cannot be empty.
+            doc.artLayers.add();
+            doc.selection.selectAll();
+            var ink = new SolidColor();
+            ink.rgb.red = 0; ink.rgb.green = 0; ink.rgb.blue = 0;
+            doc.selection.fill(ink);
+            doc.selection.deselect();
+
+            var cmd = new ActionDescriptor();
+            var ref = new ActionReference();
+            ref.putEnumerated(c2t('Lyr '), c2t('Ordn'), c2t('Trgt'));
+            cmd.putReference(c2t('null'), ref);
+            cmd.putEnumerated(c2t('FTcs'), c2t('QCSt'), c2t('Qcsa'));
+
+            var offset = new ActionDescriptor();
+            offset.putUnitDouble(c2t('Hrzn'), c2t('#Pxl'), 0);
+            offset.putUnitDouble(c2t('Vrtc'), c2t('#Pxl'), 0);
+            cmd.putObject(c2t('Ofst'), c2t('Ofst'), offset);
+
+            cmd.putUnitDouble(c2t('Wdth'), c2t('#Prc'), 100);
+            cmd.putUnitDouble(c2t('Hght'), c2t('#Prc'), 100);
+            cmd.putEnumerated(c2t('Intr'), c2t('Intp'), s2t(method));
+
+            executeAction(c2t('Trnf'), cmd, DialogModes.NO);
+            ok = true;
+        } catch (e) {
+            ok = false;
+        }
+
+        // Clean up in the order that leaves the least mess if a step fails.
+        try { if (doc) { doc.close(SaveOptions.DONOTSAVECHANGES); } } catch (e) {}
+        try { if (prevDoc) { app.activeDocument = prevDoc; } } catch (e) {}
+        try { app.preferences.rulerUnits = prevUnits; } catch (e) {}
+        try { app.displayDialogs = prevDialogs; } catch (e) {}
+
+        return ok;
+    }
+
     /* ---- persisted mode ------------------------------------------------ */
 
     function stateFile() { return new File(dataFolder().fsName + '/mode.txt'); }
@@ -265,6 +393,11 @@ var PXS = (function () {
             var t = TOOL_ORDER[i];
             if (tools[t]) { applyTool(t, tools[t]); }
         }
+        // Before refreshOptionsBar: the transform can leave a different tool
+        // selected, and the refresh below puts the user's tool back.
+        if (cfg.freeTransform && cfg.freeTransform.enabled) {
+            applyInterpolation(cfg.freeTransform[mode]);
+        }
         writeMode(mode);
         refreshOptionsBar(active);
         return mode;
@@ -284,6 +417,8 @@ var PXS = (function () {
         defaults: defaults,
         schema: SCHEMA,
         toolOrder: TOOL_ORDER,
+        interpMethods: INTERP_METHODS,
+        applyInterpolation: applyInterpolation,
         encode: jsonEncode,
         decode: jsonDecode
     };
@@ -323,6 +458,7 @@ function pxsGetConfig() {
             config: PXS.getConfig(),
             toolOrder: order,
             tools: labels,
+            interpMethods: PXS.interpMethods,
             currentMode: PXS.getMode()
         });
     } catch (e) {

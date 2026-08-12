@@ -4,7 +4,7 @@ A Photoshop CEP panel that switches every selection/paint tool between a
 **Pixel Art** setup (aliased, zero feather) and a **Digital Painting** setup
 (anti-aliased, soft feather) in one click. Seven tools rewritten per click.
 
-Current version **1.3.0**, installed and working. `README.md` is the user-facing
+Current version **1.4.0**, installed and working. `README.md` is the user-facing
 doc; this file is the context a fresh session needs.
 
 ---
@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File "<project>\install.ps1"
 powershell -ExecutionPolicy Bypass -File "<project>\install.ps1" -Uninstall
 ```
 
-Regression test — 42 checks against live Photoshop, paths resolve relative to
+Regression test — 57 checks against live Photoshop, paths resolve relative to
 the script so it survives a folder rename:
 
 ```powershell
@@ -117,6 +117,44 @@ Confirmed behaviours:
 - **There is no API to assign a keyboard shortcut.** It is GUI-only (Edit >
   Keyboard Shortcuts, or an Action with a function key). A hotkey feature was
   built and then removed for this reason — don't rebuild it without saying so.
+
+### Free Transform interpolation (added 1.4.0)
+
+Its own beast, and none of the tool-option rules apply. Established empirically
+on CC 2019 across eight probes — don't re-derive this.
+
+- **It is NOT `Edit > Preferences > General > Image Interpolation`.** They are
+  independent settings that can disagree: a dump read `interpolationMethod =
+  bicubicAutomatic` at the same moment the options bar dropdown read *Nearest
+  Neighbor*. `app.preferences.interpolation` is the General one and is the
+  **wrong target** — it round-trips perfectly, which makes it a convincing dead
+  end.
+- **Nothing exposes it for reading.** The application descriptor recursed four
+  levels deep (465 lines) contains exactly two interpolation keys, both the
+  General preference. `moveTool` — the tool active during a transform — has only
+  `AtSl`, `ASGr`, `Abbx`.
+- **Scripting is blocked while a transform is live.** `app.runMenuItem(c2t('FrTr'))`
+  does not return until the transform is committed or cancelled; it hung
+  Photoshop mid-probe and needed an Escape keystroke to release. COM calls made
+  during a transform fail with `RPC_E_SERVERCALL_RETRYLATER`. So the value cannot
+  be inspected in the one state where it is visible.
+- **The only way to set it is to run a transform carrying an explicit `Intr`
+  key.** The dropdown then keeps that value for subsequent *interactive*
+  transforms. `applyInterpolation()` does this as a no-op (100%, zero offset)
+  on a scratch 8x8 document, ~200 ms, so the user's documents and undo history
+  are never touched. Doing it on their active layer would push a "Free
+  Transform" history entry and dirty the file.
+- **`Intr` is `charIDToTypeID('Intr')`, enum type `Intp`, and the VALUE is a
+  stringID** — `s2t('nearestNeighbor')`, `s2t('bicubicAutomatic')`. Confirmed by
+  eye in the options bar.
+- **An unknown method name is accepted SILENTLY.** `notARealMethod` returned
+  cleanly — no throw, unlike a bad tool charID. Nothing in the code or the test
+  suite can validate these names; `merge()` whitelists against `INTERP_METHODS`
+  because that is the only defence. If you add a method, confirm it by reading
+  the options bar by hand.
+- **`verify.jsx` cannot assert the dropdown changed** — only that config
+  round-trips, bogus names are refused, and no scratch document leaks. That is
+  the one untested surface in the project.
 
 ---
 

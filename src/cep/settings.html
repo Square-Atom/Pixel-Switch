@@ -51,6 +51,14 @@
     .warn { color: #d8a657; }
     .good { color: #7fb069; }
 
+    /* Free Transform section */
+    hr { margin: 18px 0 14px; border: 0; border-top: 1px solid #404040; }
+    #ftToggle { display: flex; align-items: center; gap: 7px; cursor: pointer; color: #d8d8d8; }
+    #ftRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-left: 21px; }
+    #ftRow.off { opacity: .45; }
+    #ftLabel { color: #9a9a9a; }
+    #ftRow select { width: 180px; }
+
     /* footer */
     #bar {
       display: flex; align-items: center; gap: 8px;
@@ -83,6 +91,20 @@
       </thead>
       <tbody id="rows"></tbody>
     </table>
+
+    <hr>
+
+    <h2>Free Transform</h2>
+    <p class="note">Photoshop keeps the Free Transform interpolation separate from Preferences &gt; General, and offers no way to read it &mdash; only to set it. Switching it runs a brief no-op transform on a throwaway document, so a window flashes open and shut for a moment. Your own documents are never touched.</p>
+
+    <label id="ftToggle">
+      <input type="checkbox" id="ftEnabled"> Also switch Free Transform interpolation
+    </label>
+
+    <div id="ftRow">
+      <span id="ftLabel">Interpolation</span>
+      <select id="ftMethod"></select>
+    </div>
 
   </div>
 
