@@ -187,13 +187,15 @@
     tabPixel.addEventListener('click', function () { mode = 'pixel'; build(); });
     tabPaint.addEventListener('click', function () { mode = 'paint'; build(); });
 
-    /* A plain <a href="mailto:"> would try to navigate the settings window
-     * itself, so hand it to CEP instead. If that is unavailable the address is
-     * still selectable text, which is why this failing quietly is acceptable. */
-    document.getElementById('mail').addEventListener('click', function (e) {
-        try {
-            window.cep.util.openURLInDefaultBrowser('mailto:' + e.target.textContent);
-        } catch (err) { /* the address can still be copied by hand */ }
+    /* A plain <a> would try to navigate the settings window itself, so hand the
+     * URL to CEP's own opener. If that is unavailable the text is still
+     * selectable, which is why failing quietly is acceptable. */
+    Array.prototype.forEach.call(document.querySelectorAll('.ext'), function (el) {
+        el.addEventListener('click', function () {
+            try {
+                window.cep.util.openURLInDefaultBrowser(el.getAttribute('data-url'));
+            } catch (e) { /* the text can still be copied by hand */ }
+        });
     });
 
     load();

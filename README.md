@@ -406,7 +406,8 @@ your settings to defaults and leaves Photoshop in Pixel Art mode.
 
 ## Credits
 
-Created by **Hau Tran** at **Pixelmancer Studio**.
+Created by **Hau Tran** at **Pixelmancer Studio** —
+[www.pixelmancer.studio](https://www.pixelmancer.studio)
 
 Feedback and bug reports are welcome — open an
 [issue](https://github.com/Square-Atom/Pixel-Switch/issues) or email

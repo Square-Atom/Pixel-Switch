@@ -67,11 +67,11 @@
     #credit strong { color: #9a9a9a; font-weight: 600; }
     /* Selectable on purpose: the rest of the window blocks selection, and an
        address you cannot copy is useless if the click handler ever fails. */
-    #mail {
+    .ext {
       color: #6c9fd8; cursor: pointer;
       -webkit-user-select: text; user-select: text;
     }
-    #mail:hover { color: #8fbcea; text-decoration: underline; }
+    .ext:hover { color: #8fbcea; text-decoration: underline; }
 
     /* footer */
     #bar {
@@ -122,7 +122,8 @@
 
     <div id="credit">
       <div>Created by Hau Tran at <strong>Pixelmancer Studio</strong></div>
-      <div>Feedback and bug reports: <span id="mail">contact@pixelmancer.studio</span></div>
+      <div><span class="ext" data-url="https://www.pixelmancer.studio">www.pixelmancer.studio</span></div>
+      <div>Feedback and bug reports: <span class="ext" data-url="mailto:contact@pixelmancer.studio">contact@pixelmancer.studio</span></div>
     </div>
 
   </div>
