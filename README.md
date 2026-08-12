@@ -135,6 +135,12 @@ glance:
 Hover over it and a tooltip tells you the current mode and what clicking will
 switch you to.
 
+**Expect a brief pause.** A click takes about a fifth of a second, and a small
+document window flashes open and shut while it works. That's normal - it's how
+Photoshop's Free Transform setting has to be changed, and it's explained under
+[Free Transform](#free-transform). If you'd rather the switch were instant, turn
+that option off in the settings and clicks become immediate.
+
 Your mode is remembered between sessions, so the panel always matches what your
 tools are actually set to, even after restarting Photoshop.
 
@@ -196,6 +202,14 @@ window as described above, and run the installer again.
 
 Make sure you fully restarted Photoshop after installing - a new panel only
 appears on a fresh launch.
+
+**A document window flashes open and shut when I click the switch**
+
+That's expected, not a bug. Photoshop gives no way to set the Free Transform
+interpolation directly - it can only be changed by performing a transform, so
+Pixel Switch runs a do-nothing transform on a throwaway document. Your own files
+are never touched and nothing is added to your undo history. Turn off the Free
+Transform checkbox in the settings if you'd prefer the switch to be instant.
 
 **A number in the options bar looks wrong after switching**
 
