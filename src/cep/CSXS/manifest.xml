@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ExtensionManifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   ExtensionBundleId="com.whiletrue.pixelswitch"
+                   ExtensionBundleName="Pixel Switch"
+                   ExtensionBundleVersion="1.3.0"
+                   Version="7.0">
+
+  <Author><![CDATA[whiletrue]]></Author>
+
+  <ExtensionList>
+    <Extension Id="com.whiletrue.pixelswitch.panel" Version="1.3.0"/>
+    <Extension Id="com.whiletrue.pixelswitch.settings" Version="1.3.0"/>
+  </ExtensionList>
+
+  <ExecutionEnvironment>
+    <HostList>
+      <!-- 20.0 = Photoshop CC 2019; a bare version means "this and newer". -->
+      <Host Name="PHXS" Version="20.0"/>
+      <Host Name="PHSP" Version="20.0"/>
+    </HostList>
+    <LocaleList>
+      <Locale Code="All"/>
+    </LocaleList>
+    <RequiredRuntimeList>
+      <!-- Must match the ExtensionManifest Version above, or CEP rejects the
+           bundle before it ever gets to loading it. -->
+      <RequiredRuntime Name="CSXS" Version="7.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+
+  <DispatchInfoList>
+
+    <!-- The switch: a tool-sized square plus a settings cog. -->
+    <Extension Id="com.whiletrue.pixelswitch.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./host/ps-core.jsx</ScriptPath>
+        </Resources>
+        <Lifecycle>
+          <!-- Panel comes back on its own with the saved workspace. -->
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Pixel Switch</Menu>
+          <Geometry>
+            <!-- two 40x40 squares side by side, nothing else -->
+            <Size>
+              <Width>80</Width>
+              <Height>40</Height>
+            </Size>
+            <MinSize>
+              <Width>80</Width>
+              <Height>40</Height>
+            </MinSize>
+            <MaxSize>
+              <Width>80</Width>
+              <Height>40</Height>
+            </MaxSize>
+          </Geometry>
+          <Icons>
+            <Icon Type="Normal">./icons/icon-normal.png</Icon>
+            <Icon Type="RollOver">./icons/icon-rollover.png</Icon>
+            <Icon Type="DarkNormal">./icons/icon-normal.png</Icon>
+            <Icon Type="DarkRollOver">./icons/icon-rollover.png</Icon>
+          </Icons>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+
+    <!-- Settings, opened by the cog. Modeless so Photoshop stays usable. -->
+    <Extension Id="com.whiletrue.pixelswitch.settings">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./settings.html</MainPath>
+          <ScriptPath>./host/ps-core.jsx</ScriptPath>
+        </Resources>
+        <Lifecycle>
+          <!-- Must be true. With false, the first requestOpenExtension only
+               LOADS this extension and leaves it hidden, so the cog appears to
+               need two clicks. It is not part of the workspace and has no
+               StartOn event, so it still only loads when the cog asks for it. -->
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Modeless</Type>
+          <Menu>Pixel Switch - Settings</Menu>
+          <Geometry>
+            <Size>
+              <Width>620</Width>
+              <Height>470</Height>
+            </Size>
+            <MinSize>
+              <Width>520</Width>
+              <Height>340</Height>
+            </MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+
+  </DispatchInfoList>
+
+</ExtensionManifest>
+

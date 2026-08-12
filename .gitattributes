@@ -1,0 +1,7 @@
+# Normalise to LF in the repo, native on checkout.
+* text=auto
+
+*.png binary
+
+# The CEP manifest must stay plain ASCII with no BOM - see CLAUDE.md.
+*.xml text eol=lf
