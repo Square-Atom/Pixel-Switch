@@ -187,5 +187,14 @@
     tabPixel.addEventListener('click', function () { mode = 'pixel'; build(); });
     tabPaint.addEventListener('click', function () { mode = 'paint'; build(); });
 
+    /* A plain <a href="mailto:"> would try to navigate the settings window
+     * itself, so hand it to CEP instead. If that is unavailable the address is
+     * still selectable text, which is why this failing quietly is acceptable. */
+    document.getElementById('mail').addEventListener('click', function (e) {
+        try {
+            window.cep.util.openURLInDefaultBrowser('mailto:' + e.target.textContent);
+        } catch (err) { /* the address can still be copied by hand */ }
+    });
+
     load();
 })();

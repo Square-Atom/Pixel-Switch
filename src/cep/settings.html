@@ -59,6 +59,20 @@
     #ftLabel { color: #9a9a9a; }
     #ftRow select { width: 180px; }
 
+    /* credit */
+    #credit {
+      margin-top: 22px; padding-top: 12px; border-top: 1px solid #3a3a3a;
+      font-size: 11px; color: #7d7d7d; line-height: 1.65;
+    }
+    #credit strong { color: #9a9a9a; font-weight: 600; }
+    /* Selectable on purpose: the rest of the window blocks selection, and an
+       address you cannot copy is useless if the click handler ever fails. */
+    #mail {
+      color: #6c9fd8; cursor: pointer;
+      -webkit-user-select: text; user-select: text;
+    }
+    #mail:hover { color: #8fbcea; text-decoration: underline; }
+
     /* footer */
     #bar {
       display: flex; align-items: center; gap: 8px;
@@ -104,6 +118,11 @@
     <div id="ftRow">
       <span id="ftLabel">Interpolation</span>
       <select id="ftMethod"></select>
+    </div>
+
+    <div id="credit">
+      <div>Created by Hau Tran at <strong>Pixelmancer Studio</strong></div>
+      <div>Feedback and bug reports: <span id="mail">contact@pixelmancer.studio</span></div>
     </div>
 
   </div>
