@@ -43,6 +43,10 @@ see [Free Transform](#free-transform) below.
 Pixel Switch only affects the **selection tools** (Marquee, Lasso, Magic Wand),
 the **Paint Bucket**, and the **Eraser**.
 
+On the Eraser it changes only the **mode** (Brush / Pencil / Block). Your eraser
+brush settings — Scattering, Shape Dynamics, Texture, and the rest of the Brush
+Settings panel — are left exactly as you had them.
+
 For drawing itself, Photoshop already gives you the switch: the **Pencil** draws
 hard-edged pixels and the **Brush** draws soft ones. Pick whichever suits what
 you're doing. What Pixel Switch fixes is everything *around* drawing - selecting,
@@ -337,6 +341,15 @@ from a script - the stored value is correct but the visible field keeps the old
 number. The code works around this by reselecting the active tool after applying
 a mode.
 
+The eraser needs special handling. It is backed by the brush engine, and *any*
+`set` on its tool class makes Photoshop re-apply the current brush preset's
+dynamics - writing an unrelated boolean was enough to switch Scattering back on,
+and to reset a custom scatter jitter. So `applyTool()` reads the eraser's whole
+option descriptor and writes it back with only `ErsB` changed, which means the
+eraser is the one tool that must be selected during a switch. Block mode is the
+exception: Photoshop drops every brush option in Block, so there is nothing to
+carry across.
+
 ### Free Transform interpolation is a separate problem
 
 None of the above applies to it, and the obvious target is a trap.
@@ -392,7 +405,7 @@ reports. The installer copies `ps-core.jsx` into the panel, so the mode table is
 only ever defined in one place.
 
 `test/verify.jsx` drives Photoshop through both modes and checks every value
-reads back correctly - 57 assertions. Run it after changing `ps-core.jsx`:
+reads back correctly - 65 assertions. Run it after changing `ps-core.jsx`:
 
 ```powershell
 $ps = New-Object -ComObject Photoshop.Application

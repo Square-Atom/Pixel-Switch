@@ -260,14 +260,82 @@ var PXS = (function () {
 
     /* ---- applying ------------------------------------------------------ */
 
-    /** Write options onto a tool WITHOUT selecting it. Targeting the tool by
-     *  class is what makes a one-click, seven-tool switch possible. */
+    /* Tools whose options must be written back WHOLE rather than as a patch.
+     *
+     * The eraser is backed by the brush engine, and ANY set on its tool class
+     * makes Photoshop re-apply the current brush preset's dynamics. Verified on
+     * CC 2019: with Scattering switched off, writing an entirely unrelated
+     * boolean (noise) switched it back on, and with Scattering on, a custom
+     * scatter jitter of 7 reverted to the preset's 30. It is not specific to
+     * ErsB - any write does it.
+     *
+     * Handing back the complete current descriptor with only our key changed
+     * leaves everything else exactly as the user set it. Reading a tool's
+     * options requires SELECTING it, which is why this is limited to the one
+     * tool that needs it instead of being done for all seven.
+     */
+    var PRESERVE_WHOLE = { eraserTool: true };
+
+    /** Shallow-copy every key of src into dst, preserving types. Nested objects
+     *  are carried across by reference, which is enough: Photoshop only rebuilds
+     *  what is absent, and a partial nested descriptor is rejected outright. */
+    function copyInto(src, dst) {
+        for (var i = 0; i < src.count; i++) {
+            var k = src.getKey(i);
+            var t = String(src.getType(k)).replace('DescValueType.', '');
+            try {
+                if (t === 'BOOLEANTYPE')         { dst.putBoolean(k, src.getBoolean(k)); }
+                else if (t === 'INTEGERTYPE')    { dst.putInteger(k, src.getInteger(k)); }
+                else if (t === 'DOUBLETYPE')     { dst.putDouble(k, src.getDouble(k)); }
+                else if (t === 'STRINGTYPE')     { dst.putString(k, src.getString(k)); }
+                else if (t === 'UNITDOUBLE')     { dst.putUnitDouble(k, src.getUnitDoubleType(k),
+                                                                     src.getUnitDoubleValue(k)); }
+                else if (t === 'ENUMERATEDTYPE') { dst.putEnumerated(k, src.getEnumerationType(k),
+                                                                     src.getEnumerationValue(k)); }
+                else if (t === 'OBJECTTYPE')     { dst.putObject(k, src.getObjectType(k),
+                                                                 src.getObjectValue(k)); }
+                else if (t === 'LISTTYPE')       { dst.putList(k, src.getList(k)); }
+            } catch (e) {
+                // A key that cannot be carried across is better skipped than fatal.
+            }
+        }
+        return dst;
+    }
+
+    /** Read a tool's live options. Requires selecting the tool - an unselected
+     *  one answers "The command Get is not currently available." */
+    function readToolOptions(toolName) {
+        app.currentTool = toolName;
+        var r = new ActionReference();
+        r.putProperty(s2t('property'), s2t('tool'));
+        r.putEnumerated(s2t('application'), s2t('ordinal'), s2t('targetEnum'));
+        return executeActionGet(r).getObjectValue(s2t('currentToolOptions'));
+    }
+
+    /** Write options onto a tool. Targeting the tool by class is what makes a
+     *  one-click, seven-tool switch possible - no tool has to be selected,
+     *  except for the ones in PRESERVE_WHOLE, which must be read first. */
     function applyTool(toolName, values) {
         var attrs = SCHEMA[toolName].attrs;
         var to = new ActionDescriptor();
         var wrote = false;
+        var attr;
 
-        for (var attr in values) {
+        // Nothing to do? Then do not read, and do not disturb the current tool.
+        var hasWork = false;
+        for (attr in values) {
+            if (values.hasOwnProperty(attr) && attrs[attr]) { hasWork = true; break; }
+        }
+        if (!hasWork) { return; }
+
+        // Carry the tool's existing options across FIRST, so the writes below
+        // overwrite them and nothing is left for Photoshop to rebuild.
+        if (PRESERVE_WHOLE[toolName]) {
+            try { copyInto(readToolOptions(toolName), to); }
+            catch (e) { /* fall back to a plain partial write */ }
+        }
+
+        for (attr in values) {
             if (!values.hasOwnProperty(attr) || !attrs[attr]) { continue; }
             var spec = attrs[attr];
             var key = c2t(spec.key);

@@ -4,7 +4,7 @@ A Photoshop CEP panel that switches every selection/paint tool between a
 **Pixel Art** setup (aliased, zero feather) and a **Digital Painting** setup
 (anti-aliased, soft feather) in one click. Seven tools rewritten per click.
 
-Current version **1.4.0**, installed and working. `README.md` is the user-facing
+Current version **1.4.1**, installed and working. `README.md` is the user-facing
 doc; this file is the context a fresh session needs.
 
 ---
@@ -42,7 +42,7 @@ been run on a Mac** — written from documented CEP behaviour, verified only for
 shell syntax, argument handling, and that it fails before copying anything when
 `PlayerDebugMode` cannot be written. Do not describe it as working.
 
-Regression test — 57 checks against live Photoshop, paths resolve relative to
+Regression test — 65 checks against live Photoshop, paths resolve relative to
 the script so it survives a folder rename:
 
 ```powershell
@@ -108,7 +108,7 @@ Confirmed behaviours:
 
 - **You can write options to a tool that is not selected** by targeting the tool
   class (`ref.putClass(s2t('marqueeRectTool'))`). This is what makes a one-click
-  seven-tool switch possible.
+  seven-tool switch possible — with one exception, the eraser, below.
 - **You cannot read an unselected tool** — `executeActionGet` on a tool class
   fails with *"The command Get is not currently available."* Reading requires
   selecting the tool. This is why the current mode is stored in a file rather
@@ -120,6 +120,19 @@ Confirmed behaviours:
   rewritten from a script — the stored value is right, the visible field is
   stale. `refreshOptionsBar()` reselects the tool to force a redraw.
 - **Rectangular Marquee has no anti-alias option** in Photoshop at all.
+- **Any `set` on the eraser tool class re-applies the current brush preset's
+  dynamics** (fixed in 1.4.1). It is NOT specific to `ErsB`: with Scattering
+  switched off, writing an unrelated boolean (`noise`) switched it back on, and
+  with Scattering on, a custom scatter jitter of 7 reverted to the preset's 30.
+  Photoshop rebuilds whatever the written descriptor omits.
+  `applyTool()` therefore reads the eraser's whole descriptor and hands it back
+  with only the wanted key changed — which is why the eraser, alone among the
+  seven, has to be *selected* during a switch (`PRESERVE_WHOLE`). A partial
+  nested descriptor is rejected outright, so sub-objects must be copied whole.
+  **Block mode is the exception**: Photoshop drops every brush option while the
+  eraser is in Block, so there is nothing left to preserve and leaving Block
+  restores the preset's defaults. That is Photoshop's behaviour, not ours, and
+  `verify.jsx` asserts it so it stays visible.
 - **There is no API to assign a keyboard shortcut.** It is GUI-only (Edit >
   Keyboard Shortcuts, or an Action with a function key). A hotkey feature was
   built and then removed for this reason — don't rebuild it without saying so.

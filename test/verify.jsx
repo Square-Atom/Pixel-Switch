@@ -105,6 +105,70 @@ PXS.setMode('pixel');
 check('pixel wand still 0', i('magicWandTool','WndT'), 0);
 log.push('');
 
+// ---- the eraser's brush settings must survive a switch ----
+//
+// Any set on the eraser tool class makes Photoshop re-apply the current brush
+// preset's dynamics, so writing ErsB used to switch Scattering back on and
+// reset a custom scatter jitter. applyTool now hands the whole descriptor back.
+log.push('=== ERASER BRUSH STATE PRESERVED ===');
+
+function eraserDesc() {
+    app.currentTool = 'eraserTool';
+    var r = new ActionReference();
+    r.putProperty(s2t('property'), s2t('tool'));
+    r.putEnumerated(s2t('application'), s2t('ordinal'), s2t('targetEnum'));
+    return executeActionGet(r).getObjectValue(s2t('currentToolOptions'));
+}
+function getScatter() {
+    try { return eraserDesc().getBoolean(s2t('useScatter')); } catch (e) { return '(absent)'; }
+}
+function setScatter(on) {
+    var to = new ActionDescriptor();
+    to.putBoolean(s2t('useScatter'), on);
+    var ref = new ActionReference();
+    ref.putClass(s2t('eraserTool'));
+    var cmd = new ActionDescriptor();
+    cmd.putReference(s2t('target'), ref);
+    cmd.putObject(s2t('to'), s2t('target'), to);
+    executeAction(s2t('set'), cmd, DialogModes.NO);
+}
+
+PXS.resetConfig();          // Pencil <-> Brush, the pair people actually switch between
+
+var scatterWasOn = getScatter();
+
+setScatter(false);
+check('scattering off before switch', getScatter(), false);
+PXS.setMode('paint');
+check('still off after setMode(paint)', getScatter(), false);
+PXS.setMode('pixel');
+check('still off after setMode(pixel)', getScatter(), false);
+
+setScatter(true);
+check('scattering on before switch', getScatter(), true);
+PXS.setMode('paint');
+check('still on after setMode(paint)', getScatter(), true);
+PXS.setMode('pixel');
+check('still on after setMode(pixel)', getScatter(), true);
+
+// the mode itself must still be applied while all that is preserved
+check('eraser mode still applied', i('eraserTool', 'ErsB'), 2);
+
+// Block is the documented exception: Photoshop itself drops every brush option
+// when the eraser is in Block mode, so there is nothing left to carry across.
+// Asserted here so the behaviour is on the record rather than a surprise.
+var blockCfg = PXS.getConfig();
+blockCfg.modes.paint.eraserTool.eraserMode = 3;
+PXS.saveConfig(blockCfg);
+PXS.setMode('paint');
+check('Block mode has no brush options', getScatter(), '(absent)');
+PXS.resetConfig();
+PXS.setMode('pixel');
+
+setScatter(scatterWasOn === true);   // leave it as it was found
+log.push('restored scattering to ' + scatterWasOn);
+log.push('');
+
 // ---- free transform interpolation ----
 //
 // The one thing that CANNOT be asserted here is whether the options bar
